@@ -21,7 +21,7 @@ import (
 // go build, or a copy where it cannot write (still in the disk image), can
 // only point to the releases page.
 
-const releasesPage = "https://github.com/margbug01/MySpotify/releases"
+const releasesPage = "https://github.com/CaptchaOvO/MySpotify-For-Android/releases"
 
 type updateStage int
 
@@ -219,8 +219,8 @@ func appVersion() string {
 func (a *app) aboutRows(c *ui.Context, row func(label, desc string, control func())) {
 	p := a.pal
 	u := &a.upd
-	row(appName+" "+appVersion(), l10n.T("Windows 和 macOS 上的 Spotify 播放器，和 Spotify 没有关系"), func() {
-		ui.Link(c, "GitHub", "https://github.com/margbug01/MySpotify")
+	row(appName+" "+appVersion(), l10n.T("来源于 margbug01/MySpotify"), func() {
+		ui.Link(c, "GitHub", "https://github.com/CaptchaOvO/MySpotify-For-Android")
 	})
 	switch {
 	case !u.enabled:
@@ -228,7 +228,7 @@ func (a *app) aboutRows(c *ui.Context, row func(label, desc string, control func
 			ui.Link(c, l10n.T("打开下载页"), releasesPage)
 		})
 	case u.stage == updateAvailable:
-		row(l10n.T("有新版本 ")+u.found.Version, l10n.T("当前 ")+appVersion()+l10n.T("，更新时 MySpotify 会重新打开一下"), func() {
+		row(l10n.T("有新版本 ")+u.found.Version, l10n.T("当前 ")+appVersion()+fmt.Sprintf(l10n.T("，更新时 %s 会重新打开一下"), appName), func() {
 			if ui.PrimaryButton(c.Key("install-update"), l10n.T("更新并重启")).Clicked() {
 				a.installUpdate()
 			}
@@ -245,7 +245,7 @@ func (a *app) aboutRows(c *ui.Context, row func(label, desc string, control func
 			ui.Progress(c, u.progress).Width(140)
 		})
 	case u.stage == updateReady:
-		row(u.found.Version+l10n.T(" 已经装好"), l10n.T("重新打开 MySpotify 后生效"), func() {
+		row(u.found.Version+l10n.T(" 已经装好"), fmt.Sprintf(l10n.T("重新打开 %s 后生效"), appName), func() {
 			if ui.PrimaryButton(c.Key("restart-update"), l10n.T("立即重启")).Clicked() {
 				u.relaunch()
 			}
@@ -295,7 +295,7 @@ func (a *app) updateBadge(c *ui.Context) {
 	p := a.pal
 	text := l10n.T("新版本 ") + u.found.Version
 	b := ui.ButtonBase(c.Key("update-badge")).Height(30).PaddingX(10).Radius(9).AlignItems(ui.Center).Justify(ui.Start).
-		Label(text).Tooltip(l10n.T("打开设置，更新 MySpotify")).FocusRing(false)
+		Label(text).Tooltip(fmt.Sprintf(l10n.T("打开设置，更新 %s"), appName)).FocusRing(false)
 	if b.Hovered() {
 		b.Background(p.hover)
 	}

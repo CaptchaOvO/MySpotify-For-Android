@@ -328,7 +328,7 @@ func (a *app) showMain() {
 
 // Run runs the app until it quits.
 // appName is the name the app shows.
-const appName = "MySpotify"
+const appName = "MySpotify For Android"
 
 func (a *app) isRemote() bool {
 	if state := a.connect; state != nil && state.isRemoteActive() {
