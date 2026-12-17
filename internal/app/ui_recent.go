@@ -314,7 +314,7 @@ func (a *app) recentPage(c *ui.Context) {
 	}
 	if len(a.played) == 0 {
 		top, bottom := a.insets(c)
-		ui.Column(c).Grow(1).Padding(top+pageGap, pagePad, bottom, pagePad).Children(func() {
+		ui.Column(c).Grow(1).Padding(top+pageGap, a.padX(c), bottom, a.padX(c)).Children(func() {
 			header(c)
 			a.centered(c, fmt.Sprintf(l10n.T("本机最近播放说明"), appName), nil)
 		})

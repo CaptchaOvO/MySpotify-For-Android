@@ -22,7 +22,7 @@ func (a *app) listenPage(c *ui.Context) {
 	}
 	top, bottom := a.insets(c)
 	// Inset as trackRows insets its header, so nothing moves as songs come.
-	ui.Scroll(c.Key("listen")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad-12, bottom, pagePad-12).Children(func() {
+	ui.Scroll(c.Key("listen")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, a.listPad(c), bottom, a.listPad(c)).Children(func() {
 		a.listenHeader(c)
 	})
 }

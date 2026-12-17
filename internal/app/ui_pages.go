@@ -20,21 +20,33 @@ const pagePad = 40
 // columns returns how many cards of at least min DIPs fit across the page.
 func (a *app) columns(c *ui.Context, min float32) int {
 	w, _ := c.Size()
-	inner := w - sidebarWidth - 2*pagePad
-	return max(2, int((inner+20)/(min+20)))
+	inner := w - a.sideW(c) - 2*a.padX(c)
+	cols := int((inner + 20) / (min + 20))
+	if a.narrow(c) {
+		return max(1, cols)
+	}
+	return max(2, cols)
 }
 
 func (a *app) heading(c *ui.Context, title, sub string) {
-	ui.Column(c).Gap(4).Margin(0, 0, 18, 0).Children(func() {
+	size, margin := float32(30), float32(18)
+	if a.narrow(c) {
+		size, margin = 23, 14
+	}
+	ui.Column(c).Gap(4).Margin(0, 0, margin, 0).Children(func() {
 		if sub != "" {
 			ui.Text(c, sub).FontSize(12).FontWeight(600).TextColor(a.pal.muted).LetterSpacing(0.4)
 		}
-		ui.Text(c, title).FontSize(30).FontWeight(700).LetterSpacing(-0.6)
+		ui.Text(c, title).FontSize(size).FontWeight(700).LetterSpacing(-0.6)
 	})
 }
 
 func (a *app) section(c *ui.Context, title string) {
-	ui.Text(c, title).FontSize(19).FontWeight(700).LetterSpacing(-0.3).Margin(34, 0, 14, 0)
+	size := float32(19)
+	if a.narrow(c) {
+		size = 17
+	}
+	ui.Text(c, title).FontSize(size).FontWeight(700).LetterSpacing(-0.3).Margin(34, 0, 14, 0)
 }
 
 func weekday(t time.Time) string {
@@ -72,7 +84,7 @@ func (a *app) chartsPage(c *ui.Context) {
 		return
 	}
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	ui.Scroll(c.Key("charts")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, a.padX(c), bottom+48, a.padX(c)).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		a.heading(c, l10n.T("排行榜"), l10n.T("Spotify 官方榜单"))
@@ -247,8 +259,13 @@ func (a *app) playlistPage(c *ui.Context) {
 
 func (a *app) playlistHeader(c *ui.Context, pl *spotify.Playlist, orig []int) {
 	p := a.pal
-	ui.Row(c).Gap(28).AlignItems(ui.End).Padding(0, 0, 26, 0).Children(func() {
-		ui.Box(c).Size(212, 212).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
+	gap, padB := float32(28), float32(26)
+	artSize, titleSize := float32(212), float32(30)
+	if a.narrow(c) {
+		gap, padB, artSize, titleSize = 14, 18, 108, 21
+	}
+	ui.Row(c).Gap(gap).AlignItems(ui.End).Padding(0, 0, padB, 0).Children(func() {
+		ui.Box(c).Size(artSize, artSize).Radius(14).Shadow(0, 18, 40, -10, p.cardShade).Children(func() {
 			a.listArt(c, pl, 600, 14)
 		})
 		ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
@@ -260,7 +277,7 @@ func (a *app) playlistHeader(c *ui.Context, pl *spotify.Playlist, orig []int) {
 				kind, countKey = l10n.T("播客"), "episodeCount"
 			}
 			ui.Text(c, kind).FontSize(12).FontWeight(600).TextColor(p.accent)
-			ui.Text(c, pl.DisplayName()).FontSize(30).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
+			ui.Text(c, pl.DisplayName()).FontSize(titleSize).FontWeight(800).LetterSpacing(-0.6).MaxLines(2).LineHeight(1.2)
 			ui.Row(c).AlignItems(ui.Center).Children(func() {
 				if len(pl.Artists) > 0 {
 					a.artistLinks(c.Key("by"), pl.Artists, 13, p.muted, p.text)
@@ -502,6 +519,29 @@ func foldCompare(x, y string) int {
 const filterMinTracks = 12
 
 func (a *app) searchPage(c *ui.Context) {
+	if a.narrow(c) {
+		// On a phone the search field is in the page itself: the top bar's
+		// search button opens it here, where the sidebar's field is not.
+		ui.Column(c).Grow(1).Children(func() {
+			top, _ := a.insets(c)
+			ui.Row(c).Padding(top+pageGap, a.padX(c), 4, a.padX(c)).Children(func() {
+				field := ui.Row(c).Height(38).PaddingX(12).Gap(8).Radius(10).AlignItems(ui.Center)
+				field.Background(a.pal.hover).Border(1, a.pal.hairline)
+				field.Children(func() {
+					ui.Icon(c, iconSearch).Size(15, 15).TextColor(a.pal.muted)
+					a.searchField(c)
+				})
+			})
+			a.searchResults(c)
+		})
+		return
+	}
+	a.searchResults(c)
+}
+
+// searchResults shows what the search found, or is searching, or why it
+// found nothing.
+func (a *app) searchResults(c *ui.Context) {
 	if len(a.results) == 0 && a.searching {
 		a.trackSkeleton(c, a.pageShimmer(c), true, func(c *ui.Context) {
 			a.heading(c, "“"+a.searched+"”", l10n.T("搜索"))
@@ -514,7 +554,10 @@ func (a *app) searchPage(c *ui.Context) {
 			msg = l10n.T("没有找到相关歌曲")
 		}
 		top, bottom := a.insets(c)
-		ui.Column(c).Grow(1).Padding(top+pageGap, pagePad, bottom, pagePad).Children(func() {
+		if a.narrow(c) {
+			top = 0
+		}
+		ui.Column(c).Grow(1).Padding(top+pageGap, a.padX(c), bottom, a.padX(c)).Children(func() {
 			a.heading(c, "“"+a.searched+"”", l10n.T("搜索"))
 			a.centered(c, msg, nil)
 		})
@@ -595,7 +638,7 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 	}
 	cur := a.pl.Current()
 	w, _ := c.Size()
-	wide := w-sidebarWidth > 820
+	wide := w-a.sideW(c) > 820
 	top, bottom := a.insets(c)
 	// Rows out of view are not built, their marks with them: a list
 	// scrolled away from its start or end has content under the bars.
@@ -750,7 +793,7 @@ func (a *app) trackRows(c *ui.Context, tracks []spotify.Track, covers bool, head
 			}
 			a.playFrom(a.routeItem(), shown(), i)
 		}
-	}).Grow(1).Padding(top+pageGap, pagePad-12, bottom+32, pagePad-12).ScrollbarInsets(top, 0, bottom, 0)
+	}).Grow(1).Padding(top+pageGap, a.listPad(c), bottom+32, a.listPad(c)).ScrollbarInsets(top, 0, bottom, 0)
 }
 
 // filterTracks returns the indexes of the tracks the query's words all

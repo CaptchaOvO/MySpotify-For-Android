@@ -53,6 +53,7 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 			a.connect.open = false
 		}
 		a.npSongMenuOpen = false
+		a.drawer = false
 		// A build once it is at rest: to stop painting what it covers, or
 		// itself once gone.
 		c.After(npSettle)
@@ -78,7 +79,10 @@ func (a *app) npState(c *ui.Context) (open, settled bool) {
 // hid it at once. Its pose moves it in frames that only paint, building
 // nothing.
 func (a *app) nowPlayingLayer(c *ui.Context, open, settled bool) {
-	layer := ui.Box(c.Key("now-playing-layer")).Absolute().Top(0).Left(0).Right(0).Bottom(0)
+	// The layer fills the screen, the system's bars' strips included: the
+	// backdrop reaches behind the status bar, as the pages' wash does.
+	layer := ui.Box(c.Key("now-playing-layer")).Absolute().Top(0).Left(0).Right(0).Bottom(0).
+		Margin(-a.safeTop(c), 0, -a.safeBottom(c), 0)
 	genie := !a.pl.VideoOn()
 	pose := ui.Pose{Y: 60, Fade: 1}
 	if open || genie {
@@ -137,7 +141,13 @@ func (a *app) nowPlayingView(c *ui.Context) {
 		a.backdrop(c, shown, tint)
 		// Over the backdrop, which is positioned too: positioned elements
 		// paint over those in the flow.
-		ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Children(func() { a.nowPlayingBody(c, tr, art, tint, accent, w, h, pointerIn) })
+		if a.narrow(c) {
+			ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(a.safeTop(c), 0, 0, 0).Children(func() {
+				a.nowPlayingMobile(c, tr, art, tint, accent, w, h)
+			})
+			return
+		}
+		ui.Column(c).Absolute().Top(0).Left(0).Right(0).Bottom(0).Padding(a.safeTop(c), 0, a.safeBottom(c), 0).Children(func() { a.nowPlayingBody(c, tr, art, tint, accent, w, h, pointerIn) })
 	})
 }
 

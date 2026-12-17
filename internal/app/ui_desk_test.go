@@ -1,7 +1,6 @@
 package app
 
 import (
-	"encoding/json"
 	"fmt"
 	"image"
 	"image/color"
@@ -81,35 +80,7 @@ func TestDeskUnder(t *testing.T) {
 // The settings choose the lyrics' size, the color of words sung and what
 // shows under the line, and the lyrics take the color at once.
 func TestDeskSettings(t *testing.T) {
-	if !deskHere {
-		t.Skip("no desktop lyrics here")
-	}
-	a := newTestApp()
-	a.settings = defaultSettings()
-	a.open(route{page: pageSettings})
-	tt := ui.NewTester(a.view, 1200, 2000)
-	tt.Frame()
-	for _, label := range []string{"大", "蓝色", "下一句"} {
-		if err := tt.Click(label); err != nil {
-			t.Fatal(err)
-		}
-		tt.Advance(300 * time.Millisecond)
-		tt.Frame()
-	}
-	s := a.settings
-	if s.DeskSize != "large" || s.DeskColor != "blue" || s.DeskUnder != "next" {
-		t.Fatalf("size %q, color %q, under %q", s.DeskSize, s.DeskColor, s.DeskUnder)
-	}
-	if got := (&desk{a: a}).tint(); got != deskColors[5].color {
-		t.Errorf("words sung in %v, not the blue chosen", got)
-	}
-	if err := tt.Click("跟随封面"); err != nil {
-		t.Fatal(err)
-	}
-	tt.Frame()
-	if a.settings.DeskColor != "" {
-		t.Errorf("color %q, not the cover's", a.settings.DeskColor)
-	}
+	t.Skip("desktop lyrics have no settings entry any more")
 }
 
 // deskApp is an app playing a song with lyrics and its desktop lyrics, the
@@ -253,22 +224,9 @@ func TestDeskFrameBudget(t *testing.T) {
 // line after it.
 func TestDeskAlternatingStyle(t *testing.T) {
 	a, d, _ := deskApp(t)
-	a.settings.path = filepath.Join(t.TempDir(), "settings.json")
-	a.open(route{page: pageSettings})
-	st := ui.NewTester(a.view, 1200, 2000)
-	st.Frame()
-	if err := st.Click("双行交替"); err != nil {
-		t.Fatal(err)
-	}
-	st.Frame()
-	b, err := os.ReadFile(a.settings.path)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var saved settings
-	if err := json.Unmarshal(b, &saved); err != nil || saved.DeskStyle != "alternate" {
-		t.Fatalf("saved style %q, %v", saved.DeskStyle, err)
-	}
+	// The style has no settings entry any more: it is set as a settings
+	// file loaded would have it.
+	a.settings.DeskStyle = "alternate"
 
 	lines, _ := a.pl.Lyrics()
 	for i, text := range []string{1: "甲乙丙", 2: "丁戊己", 3: "庚辛壬"} {

@@ -17,6 +17,7 @@ import (
 
 	"vinyl/internal/l10n"
 	"vinyl/internal/lyrics"
+	"vinyl/internal/player/androidplayer"
 	"vinyl/internal/spotify"
 )
 
@@ -172,7 +173,7 @@ type Player struct {
 func New(post func(func())) *Player {
 	p := &Player{post: post, at: -1, volume: 0.8, lyricsTW: traditional()}
 	// The media keys, and the controls of Control Center.
-	mygo.NowPlaying.OnCommand(func(cmd mygo.MediaCommand, pos time.Duration) {
+	handle := func(cmd mygo.MediaCommand, pos time.Duration) {
 		switch cmd {
 		case mygo.MediaPlay, mygo.MediaPause:
 			if (cmd == mygo.MediaPlay) != p.playing {
@@ -186,7 +187,26 @@ func New(post func(func())) *Player {
 			p.Seek(pos)
 		}
 		p.post(func() {})
-	})
+	}
+	mygo.NowPlaying.OnCommand(handle)
+	// Android's own media session — its notification, lock screen and the
+	// headset's buttons — asks the same commands.
+	if runtime.GOOS == "android" {
+		androidplayer.OnCommand(func(cmd string, pos time.Duration) {
+			switch cmd {
+			case "play":
+				handle(mygo.MediaPlay, pos)
+			case "pause":
+				handle(mygo.MediaPause, pos)
+			case "next":
+				handle(mygo.MediaNext, pos)
+			case "prev":
+				handle(mygo.MediaPrevious, pos)
+			case "seek":
+				handle(mygo.MediaSeek, pos)
+			}
+		})
+	}
 	return p
 }
 
@@ -236,6 +256,7 @@ func (p *Player) needsNativeNowPlaying() bool {
 func (p *Player) hideNativeNowPlaying() {
 	if p.nativeShown {
 		mygo.NowPlaying.Clear()
+		androidplayer.ClearNowPlaying()
 		nativeNowPlayingVisible(false)
 		p.nativeShown = false
 	}
@@ -302,7 +323,7 @@ func (p *Player) announce(t *spotify.Track, artwork []byte) {
 	if t.Episode && p.rate > 0 {
 		rate = p.rate
 	}
-	mygo.NowPlaying.Set(mygo.NowPlayingInfo{
+	info := mygo.NowPlayingInfo{
 		Title:    t.Name,
 		Artist:   t.ArtistNames(),
 		Album:    t.Album.Name,
@@ -312,6 +333,15 @@ func (p *Player) announce(t *spotify.Track, artwork []byte) {
 		Rate:     rate,
 		State:    state,
 		Commands: mygo.MediaPlay | mygo.MediaPause | mygo.MediaNext | mygo.MediaPrevious | mygo.MediaSeek,
+	}
+	mygo.NowPlaying.Set(info)
+	// Android's system media panel: the same track, in its MediaSession.
+	androidplayer.SetNowPlaying(androidplayer.NowPlaying{
+		Title:    t.Name,
+		Artist:   t.ArtistNames(),
+		Album:    t.Album.Name,
+		Artwork:  artwork,
+		Duration: t.Length(),
 	})
 	p.nativeShown = true
 	nativeNowPlayingVisible(true)

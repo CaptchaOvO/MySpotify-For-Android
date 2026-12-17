@@ -60,6 +60,10 @@ type Web struct {
 
 	// Cache, if set, keeps the parts of tracks the page asks for.
 	Cache *Cache
+
+	// native plays through the platform's own player (Android) instead of
+	// the page in a hidden web view.
+	native bool
 }
 
 // NewWeb starts the page that plays, in a window never shown. It runs on
@@ -74,6 +78,9 @@ func NewWeb() (*Web, error) {
 			w.Close()
 			return nil, err
 		}
+		return w, nil
+	}
+	if w.startNative() {
 		return w, nil
 	}
 	w.win = mygo.NewWindow(mygo.WindowOptions{
@@ -131,6 +138,7 @@ func listen() (*Web, error) {
 
 func (w *Web) Close() {
 	w.stopOnce.Do(func() {
+		w.stopNative()
 		if w.done != nil {
 			close(w.done)
 		}
@@ -192,6 +200,10 @@ func (w *Web) run() {
 }
 
 func (w *Web) eval(js string) {
+	if w.native {
+		w.nativeExec(js)
+		return
+	}
 	ctx, cancel := context.WithTimeout(w.ctx, 5*time.Second)
 	defer cancel()
 	page := w.win.Page
@@ -371,6 +383,18 @@ func (w *Web) out(gen int) *webOut {
 	return w.outs[gen]
 }
 
+// deliver takes what the page — or the native player on Android — reports:
+// an event of one of its outputs, or that the page is ready.
+func (w *Web) deliver(gen int, kind string, t time.Duration, msg string, seq int) {
+	if kind == "ready" {
+		w.once.Do(func() { close(w.ready) })
+		return
+	}
+	if o := w.out(gen); o != nil {
+		o.event(kind, t, msg, seq)
+	}
+}
+
 func (w *Web) close(gen int) {
 	w.mu.Lock()
 	delete(w.outs, gen)
@@ -449,11 +473,8 @@ func (w *Web) ServeHTTP(rw http.ResponseWriter, r *http.Request) {
 			http.Error(rw, "bad event", http.StatusBadRequest)
 			return
 		}
-		if e.Type == "ready" {
-			w.once.Do(func() { close(w.ready) })
-		} else if o := w.out(e.Gen); o != nil {
-			o.event(e.Type, time.Duration(e.T*float64(time.Second)), e.Msg, e.Seq)
-		}
+		// The ready event, or an event of an output's audio.
+		w.deliver(e.Gen, e.Type, time.Duration(e.T*float64(time.Second)), e.Msg, e.Seq)
 		rw.WriteHeader(http.StatusNoContent)
 	default:
 		http.NotFound(rw, r)

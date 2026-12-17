@@ -164,11 +164,16 @@ func (a *app) artistHeader(c *ui.Context, pg *spotify.ArtistPage) {
 			})
 		})
 	} else {
-		ui.Row(c).Gap(28).AlignItems(ui.Center).Padding(0, 0, 22, 0).Children(func() {
-			a.avatar(c, pg.Avatar, 200, p.hover)
+		gap, titleSize := float32(28), float32(40)
+		artPx := float32(200)
+		if a.narrow(c) {
+			gap, artPx, titleSize = 14, 112, 26
+		}
+		ui.Row(c).Gap(gap).AlignItems(ui.Center).Padding(0, 0, 22, 0).Children(func() {
+			a.avatar(c, pg.Avatar, artPx, p.hover)
 			ui.Column(c).Grow(1).Shrink(1).MinWidth(0).Gap(8).Children(func() {
 				kind(p.accent)
-				ui.Text(c, pg.Name).FontSize(40).FontWeight(800).LetterSpacing(-0.8).MaxLines(2).LineHeight(1.15)
+				ui.Text(c, pg.Name).FontSize(titleSize).FontWeight(800).LetterSpacing(-0.8).MaxLines(2).LineHeight(1.15)
 				if len(stats) > 0 {
 					ui.Text(c, strings.Join(stats, " · ")).FontSize(13).TextColor(p.muted)
 				}

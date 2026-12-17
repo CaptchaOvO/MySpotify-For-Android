@@ -60,9 +60,9 @@ func (a *app) creditsDialogView(c *ui.Context) {
 	p := a.pal
 	d := &a.creditsOf
 	ui.DialogBase(c.Key("credits"), &d.open, func(backdrop, panel ui.Element) {
-		_, h := c.Size()
+		w, h := c.Size()
 		backdrop.Background(ui.RGBA(0, 0, 0, 0.35))
-		panel.Width(440).MaxHeight(max(240, min(h-96, 640))).Padding(22, 0, 22, 0).Radius(18).Gap(16).
+		panel.Width(min(440, w-32)).MaxHeight(max(240, min(h-96, 640))).Padding(22, 0, 22, 0).Radius(18).Gap(16).
 			Background(p.bg).Border(1, p.hairline).Shadow(0, 24, 60, -12, ui.RGBA(0, 0, 0, 0.4)).
 			Transition(ui.ElementTransition{Animation: &ui.Snappy, Enter: &ui.Motion{Scale: 0.94}, Exit: &ui.Motion{Scale: 0.96}})
 		tr := &d.track

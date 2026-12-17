@@ -45,7 +45,7 @@ func (a *app) homePage(c *ui.Context) {
 		return
 	}
 	top, bottom := a.insets(c)
-	page := ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0)
+	page := ui.Scroll(c.Key("home")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, a.padX(c), bottom+48, a.padX(c)).ScrollbarInsets(top, 0, bottom, 0)
 	a.homeWash(c, page, top)
 	page.Children(func() {
 		a.startMark(c)
@@ -205,7 +205,7 @@ func (a *app) shortcutGrid(c *ui.Context) {
 // shortcutColumns is how many columns the grid has: four where they fit.
 func (a *app) shortcutColumns(c *ui.Context) int {
 	w, _ := c.Size()
-	if w-sidebarWidth-2*pagePad >= 4*190 {
+	if w-a.sideW(c)-2*a.padX(c) >= 4*190 {
 		return 4
 	}
 	return 2
@@ -249,7 +249,7 @@ func (a *app) shortcutTile(c *ui.Context, it *spotify.HomeItem) (ui.Color, bool)
 func (a *app) shelf(c *ui.Context, s *spotify.HomeSection) {
 	cols := a.columns(c, homeCardMin)
 	width, _ := c.Size()
-	cardWidth := max(float32(homeCardMin), (width-sidebarWidth-2*pagePad+24)/float32(cols))
+	cardWidth := max(float32(homeCardMin), (width-a.sideW(c)-2*a.padX(c)+24)/float32(cols))
 	key := a.homeFacet + ":" + sectionKey(s)
 	if a.homeShelves == nil {
 		a.homeShelves = map[string]*ui.ScrollState{}
@@ -364,7 +364,7 @@ func (a *app) sectionPage(c *ui.Context) {
 		}
 	}
 	top, bottom := a.insets(c)
-	ui.Scroll(c.Key("section")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
+	ui.Scroll(c.Key("section")).TrackScroll(&a.pageScroll).Grow(1).Padding(top+pageGap, a.padX(c), bottom+48, a.padX(c)).ScrollbarInsets(top, 0, bottom, 0).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
 		a.heading(c, l10n.T(s.Title), "")

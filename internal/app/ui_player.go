@@ -459,36 +459,57 @@ func (a *app) setRate(r float64) {
 // playerBar runs along the foot of the content: what plays, its controls
 // and its progress, and the volume.
 func (a *app) playerBar(c *ui.Context) {
+	if a.narrow(c) {
+		a.playerBarDock(c)
+		return
+	}
 	p := a.pal
 	pl := a.pl
 	tr := pl.Current()
 	a.tickTimes(c)
 	// Over the foot of the page: while content is under it, its edge frosts
-	// it, with a hairline along the top.
-	edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).
-		Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
-	edge.Opacity(edgeShown(edge, a.underBottom))
+	// it, with a hairline along the top. On a phone it reaches past the safe
+	// area to the screen's edge, under the system's gesture bar.
+	sb := a.safeBottom(c)
+	edge := ui.Box(c.Key("bottom-edge")).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight+sb).
+		Margin(0, 0, -sb, 0).Material(glass.ScrollEdge{Hard: true, Bottom: true, Background: p.bg})
+	if sb > 0 {
+		edge.Opacity(1)
+	} else {
+		edge.Opacity(edgeShown(edge, a.underBottom))
+	}
 	// The sides share what is left around the middle, which can shrink to
 	// its buttons' content width. Optional video and bitrate badges stay
 	// hidden where space is tight; count every control actually shown.
 	controls := float32(3*32 + 2*4) // lyrics, queue and the speaker
-	if deskHere {
+	if deskHere && !a.narrow(c) {
 		controls += 32 + 4
 	}
 	if a.connect != nil {
 		controls += 32 + 4
 	}
 	w, _ := c.Size()
-	room := w - sidebarWidth - 1 - 2*20 - 2*20 - 150 - 300 - controls
+	room := w - a.sideW(c) - 1 - 2*20 - 2*20 - 150 - 300 - controls
 	mv := tr != nil && pl.HasVideo() && room >= 32+4
 	videoSpace := float32(0)
 	if mv {
 		videoSpace = 32 + 4
 	}
 	badge := tr != nil && pl.Bitrate() > 0 && room-videoSpace >= 44+4
-	ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight).PaddingX(20).Gap(20).AlignItems(ui.Center).Children(func() {
+	padX, gap := float32(20), float32(20)
+	if a.narrow(c) {
+		padX, gap = 12, 10
+	}
+	// On a phone the bar reaches past the safe area to the screen's edge,
+	// under the system's gesture bar, its frosted edge behind it: the page
+	// shows in none of it.
+	ui.Row(c).Absolute().Left(0).Right(0).Bottom(0).Height(playerBarHeight+sb).Padding(0, padX, sb, padX).Margin(0, 0, -sb, 0).Gap(gap).AlignItems(ui.Center).Children(func() {
 		// What plays.
-		ui.Row(c).Grow(1).Basis(0).MinWidth(150).Children(func() {
+		mw := float32(150)
+		if a.narrow(c) {
+			mw = 96
+		}
+		ui.Row(c).Grow(1).Basis(0).MinWidth(mw).Children(func() {
 			if tr == nil {
 				ui.Row(c).Gap(12).AlignItems(ui.Center).Children(func() {
 					ui.Box(c).Size(48, 48).Radius(8).Background(p.hover).Center().Children(func() {
@@ -529,8 +550,16 @@ func (a *app) playerBar(c *ui.Context) {
 		})
 
 		// Controls over the progress.
-		ui.Column(c).Basis(440).Shrink(1).Gap(0).AlignItems(ui.Stretch).Children(func() {
-			a.transport(c, p.text, p.muted, p.accent, 18)
+		cb := float32(440)
+		if a.narrow(c) {
+			cb = 280
+		}
+		ui.Column(c).Basis(cb).Shrink(1).Gap(0).AlignItems(ui.Stretch).Children(func() {
+			ts := float32(18)
+			if a.narrow(c) {
+				ts = 16
+			}
+			a.transport(c, p.text, p.muted, p.accent, ts)
 			ui.Row(c).Gap(10).AlignItems(ui.Center).Margin(-4, 0, 0, 0).Children(func() {
 				ui.Text(c, clock(pl.Position())).FontSize(10.5).FontFeatures("tnum").TextColor(p.faint).Width(34).TextAlign(ui.End)
 				a.scrubber(c.Key("bar-scrub"), &a.barScrub, p.press, p.text.Alpha(0.75), 14, p.accent).Grow(1)
@@ -553,7 +582,7 @@ func (a *app) playerBar(c *ui.Context) {
 			if iconButton(c.Key("lyrics"), iconLyrics, 16, lyr, lyricsName(tr)).Clicked() && tr != nil {
 				a.nowPlaying, a.npPane = true, a.lyricsPaneChosen()
 			}
-			if deskHere {
+			if deskHere && !a.narrow(c) {
 				on := p.muted
 				if a.settings.DeskLyrics {
 					on = p.accent

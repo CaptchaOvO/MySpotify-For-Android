@@ -1,0 +1,18 @@
+{
+  "mobile": {
+    "id": "vinylplayer",
+    "android": {
+      "sources": ["android/*.kt"],
+      "class": "VinylPlayerPlugin",
+      "permissions": ["FOREGROUND_SERVICE", "FOREGROUND_SERVICE_MEDIA_PLAYBACK"],
+      "dependencies": [
+        "androidx.media3:media3-exoplayer:1.11.1",
+        "androidx.media3:media3-exoplayer-hls:1.11.1",
+        "androidx.media3:media3-session:1.11.1"
+      ],
+      "application": [
+        "<service android:name=\"dev.mygo.VinylMediaService\" android:exported=\"true\" android:foregroundServiceType=\"mediaPlayback\"><intent-filter><action android:name=\"androidx.media3.session.MediaSessionService\" /></intent-filter></service>"
+      ]
+    }
+  }
+}

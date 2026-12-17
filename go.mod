@@ -23,3 +23,8 @@ require (
 	golang.org/x/crypto v0.57.0 // indirect
 	golang.org/x/net v0.59.0 // indirect
 )
+
+// MyGo with Android's usesCleartextTraffic for the player's local server
+// (http://127.0.0.1), which ExoPlayer fetches from. See third_party/mygo.
+replace github.com/egoist/mygo => ./third_party/mygo
+

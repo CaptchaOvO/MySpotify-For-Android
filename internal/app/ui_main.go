@@ -17,6 +17,65 @@ import (
 
 const sidebarWidth = 232
 
+// narrowWidth is the width below which the interface lays out as on a
+// phone: the sidebar becomes a drawer the top bar opens, and pages fill
+// the window.
+const narrowWidth = 700
+
+// narrow reports whether c's window is laid out as on a phone.
+func (a *app) narrow(c *ui.Context) bool {
+	w, _ := c.Size()
+	return w < narrowWidth
+}
+
+// sideW is the room the sidebar takes beside the page: none while it is a
+// drawer on a narrow window.
+func (a *app) sideW(c *ui.Context) float32 {
+	if a.narrow(c) {
+		return 0
+	}
+	return sidebarWidth
+}
+
+// padX is the room a page leaves at its sides.
+func (a *app) padX(c *ui.Context) float32 {
+	if a.narrow(c) {
+		return 16
+	}
+	return pagePad
+}
+
+// listPad is the room a list of songs leaves at its sides.
+func (a *app) listPad(c *ui.Context) float32 {
+	if a.narrow(c) {
+		return 8
+	}
+	return pagePad - 12
+}
+
+// barH is the height of the player bar along the foot of the window.
+func (a *app) barH(c *ui.Context) float32 {
+	// The bar is the player's own on every window, its controls tightest on
+	// the narrowest.
+	return playerBarHeight
+}
+
+// safeBottom is the room the system's bar along the foot of a phone's
+// screen takes, in DIPs: the player bar reaches under it, its controls sit
+// above it.
+func (a *app) safeBottom(c *ui.Context) float32 {
+	_, _, bottom, _ := c.SafeArea()
+	return bottom
+}
+
+// safeTop is the room the system's bar along the top of a phone's screen
+// takes, in DIPs: the page's wash fills it, the bars over the page keeping
+// what they hold below it.
+func (a *app) safeTop(c *ui.Context) float32 {
+	top, _, _, _ := c.SafeArea()
+	return top
+}
+
 // appFont is the interface's font. Han characters are in YaHei: left to
 // the system, they fall back by the language, and outside Chinese ones a
 // word mixes a Japanese font's with YaHei's, of other weights. A Japanese
@@ -37,6 +96,9 @@ func (a *app) view(c *ui.Context) {
 	p := a.pal
 	t.Accent, t.AccentText = p.accent, p.onAccent
 	t.Selection = p.accent.Alpha(0.3)
+	// The window's own fill, where the system's bars cover it: the app's
+	// background, so the strips at the screen's edges match the pages.
+	t.Background = p.bg
 	t.Font = appFont()
 	c.SetTheme(&t)
 
@@ -68,14 +130,28 @@ func (a *app) view(c *ui.Context) {
 				// trackList), so it shows again as it was.
 				return
 			}
-			side := ui.Column(c).Width(sidebarWidth)
-			if !c.Vibrancy() {
-				side.Background(p.sidebar)
+			if !a.narrow(c) {
+				// The sidebar reaches the screen's top too, under the
+				// system's status bar, its content kept below it.
+				side := ui.Column(c).Width(sidebarWidth).Margin(-a.safeTop(c), 0, 0, 0)
+				if !c.Vibrancy() {
+					side.Background(p.sidebar)
+				}
+				side.Children(func() {
+					if st := a.safeTop(c); st > 0 {
+						ui.Column(c).Grow(1).Padding(st, 0, 0, 0).Children(func() { a.sidebar(c) })
+						return
+					}
+					a.sidebar(c)
+				})
 			}
-			side.Children(func() { a.sidebar(c) })
 			// Keyed, so that a popover of the sidebar opening or closing
 			// keeps what the page and its bars hold, their edges' fades.
-			ui.Box(c.Key("main")).Grow(1).Background(p.bg).BorderWidth(0, 0, 0, 1).BorderColor(p.hairline).Children(func() {
+			// The page reaches the screen's top, under the system's status
+			// bar: the window's root lays its content out below the insets,
+			// and the margin takes it up there, as the player bar's takes it
+			// to the foot.
+			ui.Box(c.Key("main")).Grow(1).Margin(-a.safeTop(c), 0, 0, 0).Background(p.bg).BorderWidth(0, 0, 0, 1).BorderColor(p.hairline).Children(func() {
 				a.content(c)
 				// The bars float over the page, which scrolls under them:
 				// positioned, they paint over it.
@@ -83,6 +159,7 @@ func (a *app) view(c *ui.Context) {
 				a.playerBar(c)
 			})
 		})
+		a.drawerLayer(c)
 		a.nowPlayingLayer(c, npOpen, npSettled)
 		a.playlistNameDialog(c)
 		a.deletePlaylistDialog(c)
@@ -199,6 +276,7 @@ func (a *app) showAgain(r route) {
 // show shows the page of r.
 func (a *app) show(r route) {
 	a.leave()
+	a.drawer = false
 	a.route = r
 	switch r.page {
 	case pageSettings:
@@ -259,28 +337,41 @@ func (a *app) goForward() {
 }
 
 func (a *app) sidebar(c *ui.Context) {
+	a.sidebarBody(c, true)
+}
+
+// sidebarBody is what the sidebar shows: the search field, when asked for,
+// the navigation, the listener's playlists and artists, and the account.
+// The drawer on a narrow window shows it without the search field, which
+// moves to the top bar's search button.
+func (a *app) sidebarBody(c *ui.Context, search bool) {
 	p := a.pal
 	// Under the window buttons where they sit over the sidebar, as the
 	// traffic lights do; elsewhere, as close to the top as to the sides.
+	// The drawer pads the top with the safe area.
 	top := float32(14)
-	if c.TitleBar().Left > 0 {
+	if a.narrow(c) {
+		top = 0
+	} else if c.TitleBar().Left > 0 {
 		top = topBar(c) + 4
 	}
 	// Where nothing in it takes the press, the sidebar moves the window, as
 	// the title bar it reaches up into would.
 	ui.Column(c).Fill().Padding(top, 14, 14, 14).Gap(4).DragWindow().Children(func() {
-		// The search field.
-		field := ui.Row(c).Height(32).PaddingX(10).Gap(7).Radius(9).AlignItems(ui.Center).Margin(0, 0, 14, 0)
-		focused := c.Focused(a.searchBox)
-		if focused {
-			field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
-		} else {
-			field.Background(p.hover).Border(1, p.hairline)
+		if search {
+			// The search field.
+			field := ui.Row(c).Height(32).PaddingX(10).Gap(7).Radius(9).AlignItems(ui.Center).Margin(0, 0, 14, 0)
+			focused := c.Focused(a.searchBox)
+			if focused {
+				field.Background(p.bg).Shadow(0, 0, 0, 3, p.accent.Alpha(0.25)).Border(1, p.accent.Alpha(0.6))
+			} else {
+				field.Background(p.hover).Border(1, p.hairline)
+			}
+			field.Children(func() {
+				ui.Icon(c, iconSearch).Size(14, 14).TextColor(p.muted)
+				a.searchField(c)
+			})
 		}
-		field.Children(func() {
-			ui.Icon(c, iconSearch).Size(14, 14).TextColor(p.muted)
-			a.searchField(c)
-		})
 
 		ui.Scroll(c.Key("nav")).TrackScroll(&a.navScroll).Grow(1).Margin(0, -6).Padding(0, 6).Gap(4).Children(func() {
 			a.navItem(c, iconHome, l10n.T("为你推荐"), route{page: pageHome})
@@ -336,14 +427,15 @@ const playerBarHeight = 84
 const pageGap = 12
 
 // insets returns the room the bars over a page take at its top and its
-// bottom: pages pad their content by it, and scroll under the bars.
+// bottom: pages pad their content by it, and scroll under the bars. The
+// top one counts the system's status bar, which the page fills under.
 func (a *app) insets(c *ui.Context) (top, bottom float32) {
-	top = topBar(c)
+	top = a.safeTop(c) + topBar(c)
 	if runtime.GOOS == "darwin" {
 		// The edge reaches a little below the traffic lights' strip.
 		top += topEdgePad
 	}
-	return top, playerBarHeight
+	return top, a.barH(c) + a.safeBottom(c)
 }
 
 // topEdgePad is the room the edge over a page leaves below the strip, on
@@ -408,8 +500,28 @@ func (a *app) pageTop(c *ui.Context) {
 	edge := ui.Box(c.Key("top-edge")).Absolute().Top(0).Left(0).Right(0).Height(top).DragWindow().
 		Material(glass.ScrollEdge{Hard: true, Background: a.pal.bg})
 	edge.Opacity(edgeShown(edge, a.underTop))
+	if a.narrow(c) {
+		// On a narrow window the bar holds what the sidebar gave up: the
+		// drawer's button, back, and the search the field in the sidebar
+		// took.
+		ui.Row(c).Absolute().Top(a.safeTop(c)).Left(6).Right(6).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
+			if iconButton(c.Key("menu"), iconMenu, 18, a.pal.text, l10n.T("菜单")).Clicked() {
+				a.drawer = true
+			}
+			if len(a.history) > 0 {
+				if iconButton(c.Key("back"), iconBack, 18, a.pal.text, l10n.T("返回")).Clicked() {
+					a.back()
+				}
+			}
+			ui.Box(c).Grow(1)
+			if iconButton(c.Key("search"), iconSearch, 18, a.pal.muted, l10n.T("搜索")).Clicked() {
+				a.open(route{page: pageSearch})
+			}
+		})
+		return
+	}
 	if len(a.history) > 0 || len(a.forward) > 0 {
-		ui.Row(c).Absolute().Top(0).Left(20).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
+		ui.Row(c).Absolute().Top(a.safeTop(c)).Left(20).Height(topBar(c)).AlignItems(ui.Center).Children(func() {
 			back := iconButton(c.Key("back"), iconBack, 18, a.pal.muted, l10n.T("返回")).Disabled(len(a.history) == 0)
 			if len(a.history) == 0 {
 				back.Opacity(0.35)

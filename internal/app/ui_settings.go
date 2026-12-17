@@ -43,7 +43,7 @@ func (a *app) settingsPage(c *ui.Context) {
 	// stand from the page as they did there.
 	top, bottom := a.insets(c)
 	ui.Scroll(c.Key("settings")).TrackScroll(&a.pageScroll).Grow(1).
-		Padding(top+pageGap, pagePad, bottom+48, pagePad).ScrollbarInsets(top, 0, bottom, 0).
+		Padding(top+pageGap, a.padX(c), bottom+48, a.padX(c)).ScrollbarInsets(top, 0, bottom, 0).
 		Background(p.sidebar).Gap(8).Children(func() {
 		a.startMark(c)
 		defer a.endMark(c)
@@ -130,10 +130,6 @@ func (a *app) settingsPage(c *ui.Context) {
 			})
 		}
 
-		if deskHere {
-			a.deskSettings(c, group, row)
-		}
-
 		group(l10n.T("外观"), func() {
 			row(l10n.T("语言"), l10n.T("立即切换界面语言"), func() {
 				labels := make([]string, len(languageOptions))
@@ -183,45 +179,6 @@ func (a *app) settingsPage(c *ui.Context) {
 					s.MyPlaylistGrid = i == 1
 					a.changed()
 				}
-			})
-		})
-
-		group(l10n.T("窗口"), func() {
-			row(l10n.T("关闭窗口时退出"), l10n.T("关掉后音乐停止；不打开时，关闭窗口只是收起，音乐接着放"), func() {
-				if ui.Switch(c.Key("quit-on-close"), &s.QuitOnClose).Label(l10n.T("关闭窗口时退出")).Changed() {
-					a.changed()
-				}
-			})
-		})
-
-		group(l10n.T("全局快捷键"), func() {
-			for _, act := range hotkeyActions {
-				if act.id == "desk" && !deskHere {
-					continue
-				}
-				desc := ""
-				if a.hotkeyErr[act.id] {
-					desc = l10n.T("被占用了，换一个")
-				}
-				row(l10n.T(act.label), desc, func() { a.hotkeyButton(c, act.id, l10n.T(act.label)) })
-			}
-		})
-		ui.Text(c, fmt.Sprintf(l10n.T("快捷键说明"), hotkeyLabel("Ctrl"), hotkeyLabel("Alt"), hotkeyLabel("Super"))).
-			FontSize(12).TextColor(p.muted).LineHeight(1.4).Margin(2, 4, 0, 4)
-
-		group(l10n.T("网络"), func() {
-			desc := l10n.T("留空跟随系统代理；可填 http、https 或 socks5 代理，如 127.0.0.1:7890") + l10n.T(webProxyNote)
-			if a.proxyErr != "" {
-				desc = a.proxyErr
-			}
-			row(l10n.T("代理"), desc, func() {
-				in := ui.TextInput(c.Key("proxy"), &a.proxyText).Placeholder(l10n.T("跟随系统")).Label(l10n.T("代理地址")).Width(200).Error(a.proxyErr)
-				// Set as Enter is pressed or the field is left, not as each
-				// key is typed, a port half written.
-				if in.Submitted() || a.proxyTyping && !in.Focused() {
-					a.setProxy()
-				}
-				a.proxyTyping = in.Focused()
 			})
 		})
 
