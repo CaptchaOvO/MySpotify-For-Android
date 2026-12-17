@@ -1,12 +1,12 @@
 # MySpotify for Android
 
-[MySpotify](https://github.com/margbug01/MySpotify) 的 Android 适配分支：把原本面向 Windows / macOS 桌面的第三方 Spotify 客户端带到 Android 手机上，让它在手机上能真正播放音乐，并按手机屏幕重排界面。
+[MySpotify](https://github.com/margbug01/MySpotify) 的 Android 适配分支：把原本面向 Windows / macOS 桌面的第三方 Spotify 客户端移植至 Android 手机上，让它在手机上能真正播放音乐，并按手机屏幕重排界面。
 
 > **原仓库：[margbug01/MySpotify](https://github.com/margbug01/MySpotify)**
 > 界面框架：[egoist/mygo](https://github.com/egoist/mygo)
 > 本仓库基于上游提交 `b060e8b`（*Recognize per-user liked songs in recent cards and the library (#14)*），保留了上游完整提交历史，可以用 `git merge upstream/main` 跟上游更新。
 > 上游的英文/多语言说明保留在 `README.upstream.md`、`README.zh-CN.md`、`README.zh-TW.md`、`README.ja.md`、`README.it.md`。
-
+### 项目原作者表示以后会适配Android，后期版本更新Android版本后，本仓库就停止更新并归档
 
 ---
 
