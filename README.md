@@ -7,7 +7,6 @@
 > 本仓库基于上游提交 `b060e8b`（*Recognize per-user liked songs in recent cards and the library (#14)*），保留了上游完整提交历史，可以用 `git merge upstream/main` 跟上游更新。
 > 上游的英文/多语言说明保留在 `README.upstream.md`、`README.zh-CN.md`、`README.zh-TW.md`、`README.ja.md`、`README.it.md`。
 
-> ⚠️ 本项目不是 Spotify 官方客户端，与 Spotify AB 无关。使用前请先阅读文末的[「版权声明与法律规避」](#版权声明与法律规避)。
 
 ---
 
@@ -23,7 +22,7 @@
 
 ### 2. 手机窄屏自适应界面
 
-按窗口宽度 **< 700dp** 自动切换为手机布局（桌面窗口拖窄也会切换）：
+按窗口宽度 **< 700dp** 自动切换为手机布局：
 
 - 侧栏改为**抽屉**（`internal/app/ui_drawer.go`：遮罩、拖动关闭、返回键关闭）；顶栏改为 ☰ / 返回 / 搜索按钮，搜索跳转搜索页。
 - 播放底栏改为 **Dock 样式**（`internal/app/ui_mobile.go`）：顶边一条可拖动的细进度线，中间上层传输控制、下层歌名和时间，左侧封面 + 歌名 + 歌手 + 喜欢，右侧歌词 / 队列 / 设备 / 音量。
@@ -31,13 +30,7 @@
 - 首页、每日推荐、榜单、搜索、歌单、歌手、专辑/歌曲、设置、统计、最近、收听、致谢等页面逐页按窄屏调整边距、列数、标题字号与头部布局（`ui_main.go` 中的 `narrow / sideW / padX / listPad / insets / safeTop / safeBottom` 等辅助函数）。
 - **系统栏与安全区**：页面与正在播放铺满到屏幕顶和底——状态栏后面就是页面自己的顶部渐变（如首页的封面色调晕染）与播放页背景，工具栏按钮和播放页控件仍保持在系统栏下方；底部播放栏的毛玻璃材质一直铺到屏幕最底、盖住手势条区域（用负 Margin 越过 mygo 根节点的 inset padding，和 mygo 自己的 `BottomBar` 同一做法）。
 
-### 3. 设置精简
-
-- 所有平台删除：桌面歌词设置、全局快捷键、「关闭窗口时退出」。
-- 删除设置里的「网络 › 代理」栏（之前保存过的代理配置在启动时仍然生效）。
-- 桌面端专属入口（如桌面歌词按钮）在手机上隐藏。
-
-### 4. 构建与依赖适配
+### 3. 构建与依赖适配
 
 - 新增 `third_party/mygo/`：`github.com/egoist/mygo` v0.11.1 的一份副本，唯一的功能改动是 `cmd/mygo/android.go` 生成的 AndroidManifest 加上 `android:usesCleartextTraffic="true"`——播放器的本地服务是 `http://127.0.0.1:<port>`，ExoPlayer 要取媒体、许可证和证书，而 Android 9+ 默认禁止明文 HTTP。`go.mod` 通过 `replace github.com/egoist/mygo => ./third_party/mygo` 指向它。
   为减小仓库体积，这份副本去掉了 mygo 自己的文档、网站、示例、基准测试和 `*_test.go`，保留了 `LICENSE` 等许可证文件。
