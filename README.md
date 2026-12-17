@@ -10,14 +10,6 @@
 
 ---
 
-## 下载安装
-
-到 [Releases](https://github.com/CaptchaOvO/MySpotify-For-Android/releases) 下载 APK（`MySpotify-For-Android-<版本>-arm64.apk`），传到手机上安装即可：
-
-- 只构建了 **arm64**（绝大多数 Android 手机），debug 签名，Android 8.0（API 26）及以上。
-- 包名是 `dev.margbug.vinyl`，覆盖安装不会丢登录态和设置。
-- 应用在桌面上的名字是 **MySpotify For Android**。
-
 ## 这个分支做了哪些适配
 
 ### 1. Android 原生播放（替代 WebView 里的 EME 播放）
